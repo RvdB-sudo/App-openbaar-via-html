@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn lijst</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f6b">
+<style>
+:root{--bg:#f5f7f6;--ink:#1d2a29;--mute:#7b8b89;--line:#dde4e2;--acc:#1f6f6b;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141a1a;--ink:#e6eeec;--mute:#7f918e;--line:#263230;--acc:#4fb3ad;--card:#1b2323}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:1.6rem;font-weight:600;margin:0 0 20px;letter-spacing:-.01em}
+h2{font-size:.95rem;font-weight:600;color:var(--mute);margin:36px 0 6px}
+.add{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.add button{font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:10px;padding:0 18px;cursor:pointer}
+.add button:focus-visible,.item button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+ul{list-style:none;margin:12px 0 0;padding:0}
+.item{display:flex;align-items:center;gap:14px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.item button{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--mute);background:transparent;cursor:pointer;padding:0;display:grid;place-items:center;color:#fff}
+.item button:hover{border-color:var(--acc)}
+.done button{background:var(--acc);border-color:var(--acc)}
+.done span{text-decoration:line-through;color:var(--mute)}
+.item span{flex:1;overflow-wrap:anywhere}
+.leeg{color:var(--mute);padding:16px 2px}
+svg{width:14px;height:14px;opacity:0}
+.done svg{opacity:1}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mijn lijst</h1>
+  <div class="add">
+    <input id="nieuw" type="text" placeholder="Nieuwe taak" autocomplete="off" aria-label="Nieuwe taak">
+    <button id="voegtoe" type="button">Toevoegen</button>
+  </div>
+  <ul id="open"></ul>
+  <h2 id="kop" hidden>Afgerond</h2>
+  <ul id="klaar"></ul>
+</main>
+<script>
+const KEY="mijnlijst:taken";
+let taken=[];
+try{taken=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){taken=[]}
+const $=id=>document.getElementById(id);
+function opslaan(){try{localStorage.setItem(KEY,JSON.stringify(taken))}catch(e){}}
+function rij(t){
+  const li=document.createElement("li");
+  li.className="item"+(t.klaar?" done":"");
+  const b=document.createElement("button");
+  b.type="button";
+  b.setAttribute("aria-label",(t.klaar?"Weer openzetten: ":"Afvinken: ")+t.tekst);
+  b.innerHTML='<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-7"/></svg>';
+  b.onclick=()=>{t.klaar=!t.klaar;t.tijd=Date.now();opslaan();teken()};
+  const s=document.createElement("span");
+  s.textContent=t.tekst;
+  li.append(b,s);
+  return li;
+}
+function teken(){
+  const o=$("open"),k=$("klaar");
+  o.replaceChildren();k.replaceChildren();
+  const open=taken.filter(t=>!t.klaar),klaar=taken.filter(t=>t.klaar).sort((a,b)=>b.tijd-a.tijd);
+  if(!open.length){const p=document.createElement("li");p.className="leeg";p.textContent=taken.length?"Alles afgerond.":"Nog geen taken. Typ hierboven je eerste taak.";o.append(p)}
+  open.forEach(t=>o.append(rij(t)));
+  klaar.forEach(t=>k.append(rij(t)));
+  $("kop").hidden=!klaar.length;
+}
+function voegToe(){
+  const v=$("nieuw").value.trim();
+  if(!v)return;
+  taken.push({id:Date.now()+Math.random(),tekst:v,klaar:false,tijd:Date.now()});
+  $("nieuw").value="";opslaan();teken();$("nieuw").focus();
+}
+$("voegtoe").onclick=voegToe;
+$("nieuw").addEventListener("keydown",e=>{if(e.key==="Enter")voegToe()});
+teken();
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
